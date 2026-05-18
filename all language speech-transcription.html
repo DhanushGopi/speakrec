@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Indian Language Transcriber</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Syne:wght@400;600;700;800&family=Noto+Sans+Tamil&family=Noto+Sans+Malayalam&family=Noto+Sans+Devanagari&family=Noto+Sans+Telugu&family=Noto+Sans+Kannada&family=Noto+Sans+Bengali&family=Noto+Sans+Gujarati&family=Noto+Sans+Gurmukhi&family=Noto+Sans+Oriya&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #08080a;
+      --surface: #111114;
+      --surface2: #18181c;
+      --border: #222228;
+      --border-hover: #38383f;
+      --text-primary: #f2f0e8;
+      --text-muted: #72727a;
+      --text-faint: #2e2e36;
+      --accent: #ff6b2b;
+      --accent-dim: rgba(255,107,43,0.10);
+      --accent-glow: rgba(255,107,43,0.18);
+      --accent2: #ffb347;
+      --danger: #ff5f5f;
+      --danger-dim: rgba(255,95,95,0.10);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 80px;
+    }
+
+    header { text-align: center; margin-bottom: 40px; }
+
+    .eyebrow {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .eyebrow::before, .eyebrow::after {
+      content: '';
+      width: 28px; height: 1px;
+      background: var(--accent);
+      opacity: 0.35;
+    }
+
+    h1 {
+      font-size: clamp(28px, 5.5vw, 50px);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+    }
+    h1 em { font-style: normal; color: var(--accent); }
+
+    .subtitle {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 12px;
+      letter-spacing: 0.04em;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 740px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    /* Language picker */
+    .lang-section { padding: 26px 26px 22px; border-bottom: 1px solid var(--border); }
+
+    .group-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-faint);
+      margin-bottom: 12px;
+    }
+
+    .lang-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+      gap: 7px;
+    }
+
+    .lang-chip {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.18s, background 0.18s;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      text-align: left;
+    }
+    .lang-chip:hover { border-color: var(--border-hover); background: #1e1e23; }
+    .lang-chip.selected { border-color: var(--accent); background: var(--accent-dim); }
+
+    .lang-native { font-size: 17px; line-height: 1.3; color: var(--text-primary); }
+    .lang-chip.selected .lang-native { color: var(--accent2); }
+
+    .lang-en {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .lang-chip.selected .lang-en { color: var(--accent); }
+
+    .divider { height: 1px; background: var(--border); margin: 16px 0 13px; }
+
+    /* Mic */
+    .mic-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 34px 26px 30px;
+      border-bottom: 1px solid var(--border);
+      gap: 16px;
+    }
+
+    .mic-ring { position: relative; width: 88px; height: 88px; }
+
+    .mic-ring-outer {
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      border: 1px solid var(--border-hover);
+      transition: border-color 0.3s;
+    }
+    .listening .mic-ring-outer { border-color: var(--accent); }
+
+    .pulse-ring {
+      display: none;
+      position: absolute; inset: -4px;
+      border-radius: 50%;
+      border: 1px solid var(--accent-glow);
+      animation: pulse-out 1.6s ease-out infinite;
+    }
+    .listening .pulse-ring { display: block; }
+
+    @keyframes pulse-out {
+      0%   { inset: -2px; opacity: 0.9; }
+      100% { inset: -20px; opacity: 0; }
+    }
+
+    .mic-btn {
+      position: absolute; inset: 8px;
+      border-radius: 50%;
+      background: var(--surface2);
+      border: none;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .mic-btn:hover { background: #222228; transform: scale(1.05); }
+    .mic-btn:active { transform: scale(0.95); }
+    .listening .mic-btn { background: var(--accent-dim); }
+
+    .stop-icon { display: none; }
+    .listening .mic-icon { display: none; }
+    .listening .stop-icon { display: flex; }
+
+    .live-bar {
+      display: flex; gap: 3px; align-items: flex-end;
+      height: 26px; opacity: 0; transition: opacity 0.3s;
+    }
+    .live-bar.visible { opacity: 1; }
+    .live-bar span {
+      display: block; width: 3px;
+      background: var(--accent); border-radius: 2px; min-height: 3px;
+      animation: wave 0.85s ease-in-out infinite alternate;
+    }
+    .live-bar span:nth-child(1) { animation-delay: 0s; }
+    .live-bar span:nth-child(2) { animation-delay: 0.12s; }
+    .live-bar span:nth-child(3) { animation-delay: 0.24s; }
+    .live-bar span:nth-child(4) { animation-delay: 0.12s; }
+    .live-bar span:nth-child(5) { animation-delay: 0s; }
+    @keyframes wave { from { height: 4px; } to { height: 22px; } }
+
+    .status-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px; letter-spacing: 0.12em;
+      color: var(--text-muted); text-transform: uppercase;
+      transition: color 0.2s;
+    }
+    .status-label.active { color: var(--accent); }
+
+    .badge {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px; padding: 4px 12px;
+      border-radius: 20px; border: 1px solid var(--border-hover);
+      color: var(--text-muted);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .badge .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+
+    /* Transcript */
+    .transcript-section { padding: 22px 26px 26px; }
+
+    .transcript-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .transcript-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px; letter-spacing: 0.18em;
+      text-transform: uppercase; color: var(--text-faint);
+    }
+
+    .transcript-actions { display: flex; gap: 7px; }
+
+    .icon-btn {
+      background: none; border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text-muted);
+      padding: 6px 10px;
+      font-family: 'DM Mono', monospace; font-size: 11px;
+      cursor: pointer; display: flex; align-items: center; gap: 5px;
+      transition: border-color 0.2s, color 0.2s, background 0.2s;
+    }
+    .icon-btn:hover { border-color: var(--border-hover); color: var(--text-primary); background: rgba(255,255,255,0.03); }
+    .icon-btn svg { width: 13px; height: 13px; }
+
+    .transcript-box {
+      min-height: 150px; max-height: 280px; overflow-y: auto;
+      font-size: 16px; line-height: 2;
+      color: var(--text-primary);
+      background: var(--bg);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 20px;
+      white-space: pre-wrap; word-break: break-word;
+      transition: border-color 0.3s;
+      scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+    }
+
+    .interim { color: var(--text-muted); font-style: italic; }
+    .placeholder { color: var(--text-faint); font-family: 'DM Mono', monospace; font-size: 12px; line-height: 1.8; }
+
+    .word-count {
+      font-family: 'DM Mono', monospace; font-size: 11px;
+      color: var(--text-faint); margin-top: 10px; text-align: right;
+    }
+
+    .error-banner {
+      margin: 0 26px 14px;
+      padding: 12px 16px;
+      background: var(--danger-dim);
+      border: 1px solid rgba(255,95,95,0.25);
+      border-radius: 10px;
+      font-family: 'DM Mono', monospace; font-size: 12px;
+      color: var(--danger); display: none;
+    }
+    .error-banner.show { display: block; }
+
+    .not-supported {
+      text-align: center; padding: 48px 32px;
+      font-family: 'DM Mono', monospace; font-size: 13px;
+      color: var(--text-muted); line-height: 1.7;
+    }
+
+    footer {
+      margin-top: 32px;
+      font-family: 'DM Mono', monospace; font-size: 10px;
+      color: var(--text-faint); text-align: center;
+      letter-spacing: 0.06em; line-height: 1.9;
+    }
+
+    /* Script font classes */
+    .f-tamil     { font-family: 'Noto Sans Tamil', sans-serif; }
+    .f-malayalam { font-family: 'Noto Sans Malayalam', sans-serif; }
+    .f-devanagari{ font-family: 'Noto Sans Devanagari', sans-serif; }
+    .f-telugu    { font-family: 'Noto Sans Telugu', sans-serif; }
+    .f-kannada   { font-family: 'Noto Sans Kannada', sans-serif; }
+    .f-bengali   { font-family: 'Noto Sans Bengali', sans-serif; }
+    .f-gujarati  { font-family: 'Noto Sans Gujarati', sans-serif; }
+    .f-gurmukhi  { font-family: 'Noto Sans Gurmukhi', sans-serif; }
+    .f-oriya     { font-family: 'Noto Sans Oriya', sans-serif; }
+    .f-urdu      { font-family: serif; direction: rtl; }
+    .f-latin     { font-family: 'DM Mono', monospace; }
+  </style>
+</head>
+<body>
+
+<header>
+  <p class="eyebrow">Indian Language Transcriber</p>
+  <h1>பேசு. <em>ನುಡಿ.</em><br>बोलो. <em>Speak.</em></h1>
+  <p class="subtitle">// real-time speech → native script · all processing is local in your browser</p>
+</header>
+
+<div class="card" id="app">
+
+  <div class="lang-section">
+
+    <p class="group-label">South Indian languages</p>
+    <div class="lang-grid">
+      <button class="lang-chip selected" data-lang="ta-IN" data-font="f-tamil" data-label="Tamil · ta-IN">
+        <span class="lang-native f-tamil">தமிழ்</span>
+        <span class="lang-en">Tamil</span>
+      </button>
+      <button class="lang-chip" data-lang="ml-IN" data-font="f-malayalam" data-label="Malayalam · ml-IN">
+        <span class="lang-native f-malayalam">മലയാളം</span>
+        <span class="lang-en">Malayalam</span>
+      </button>
+      <button class="lang-chip" data-lang="te-IN" data-font="f-telugu" data-label="Telugu · te-IN">
+        <span class="lang-native f-telugu">తెలుగు</span>
+        <span class="lang-en">Telugu</span>
+      </button>
+      <button class="lang-chip" data-lang="kn-IN" data-font="f-kannada" data-label="Kannada · kn-IN">
+        <span class="lang-native f-kannada">ಕನ್ನಡ</span>
+        <span class="lang-en">Kannada</span>
+      </button>
+    </div>
+
+    <div class="divider"></div>
+
+    <p class="group-label">North Indian languages</p>
+    <div class="lang-grid">
+      <button class="lang-chip" data-lang="hi-IN" data-font="f-devanagari" data-label="Hindi · hi-IN">
+        <span class="lang-native f-devanagari">हिन्दी</span>
+        <span class="lang-en">Hindi</span>
+      </button>
+      <button class="lang-chip" data-lang="mr-IN" data-font="f-devanagari" data-label="Marathi · mr-IN">
+        <span class="lang-native f-devanagari">मराठी</span>
+        <span class="lang-en">Marathi</span>
+      </button>
+      <button class="lang-chip" data-lang="bn-IN" data-font="f-bengali" data-label="Bengali · bn-IN">
+        <span class="lang-native f-bengali">বাংলা</span>
+        <span class="lang-en">Bengali</span>
+      </button>
+      <button class="lang-chip" data-lang="gu-IN" data-font="f-gujarati" data-label="Gujarati · gu-IN">
+        <span class="lang-native f-gujarati">ગુજરાતી</span>
+        <span class="lang-en">Gujarati</span>
+      </button>
+      <button class="lang-chip" data-lang="pa-IN" data-font="f-gurmukhi" data-label="Punjabi · pa-IN">
+        <span class="lang-native f-gurmukhi">ਪੰਜਾਬੀ</span>
+        <span class="lang-en">Punjabi</span>
+      </button>
+      <button class="lang-chip" data-lang="or-IN" data-font="f-oriya" data-label="Odia · or-IN">
+        <span class="lang-native f-oriya">ଓଡ଼ିଆ</span>
+        <span class="lang-en">Odia</span>
+      </button>
+      <button class="lang-chip" data-lang="ur-IN" data-font="f-urdu" data-label="Urdu · ur-IN">
+        <span class="lang-native f-urdu" style="font-size:19px;">اردو</span>
+        <span class="lang-en">Urdu</span>
+      </button>
+      <button class="lang-chip" data-lang="sa-IN" data-font="f-devanagari" data-label="Sanskrit · sa-IN">
+        <span class="lang-native f-devanagari">संस्कृत</span>
+        <span class="lang-en">Sanskrit</span>
+      </button>
+    </div>
+
+    <div class="divider"></div>
+
+    <p class="group-label">English</p>
+    <div class="lang-grid">
+      <button class="lang-chip" data-lang="en-IN" data-font="f-latin" data-label="English India · en-IN">
+        <span class="lang-native f-latin" style="font-size:14px;">Indian EN</span>
+        <span class="lang-en">English (India)</span>
+      </button>
+      <button class="lang-chip" data-lang="en-US" data-font="f-latin" data-label="English US · en-US">
+        <span class="lang-native f-latin" style="font-size:14px;">US EN</span>
+        <span class="lang-en">English (US)</span>
+      </button>
+    </div>
+
+  </div><!-- /lang-section -->
+
+  <!-- Mic -->
+  <div class="mic-section" id="micSection">
+    <div class="mic-ring">
+      <div class="mic-ring-outer"></div>
+      <div class="pulse-ring"></div>
+      <button class="mic-btn" id="micBtn" aria-label="Start recording">
+        <svg class="mic-icon" width="26" height="26" viewBox="0 0 24 24" fill="none"
+             stroke="#ff6b2b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="2" width="6" height="12" rx="3"/>
+          <path d="M5 10a7 7 0 0 0 14 0"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+          <line x1="8" y1="22" x2="16" y2="22"/>
+        </svg>
+        <svg class="stop-icon" width="22" height="22" viewBox="0 0 24 24" fill="#ff5f5f">
+          <rect x="6" y="6" width="12" height="12" rx="2"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="live-bar" id="liveBar">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+
+    <p class="status-label" id="statusLabel">tap to speak</p>
+
+    <div class="badge">
+      <span class="dot"></span>
+      <span id="badgeText">Tamil · ta-IN</span>
+    </div>
+  </div>
+
+  <div class="error-banner" id="errorBanner"></div>
+
+  <!-- Transcript -->
+  <div class="transcript-section">
+    <div class="transcript-header">
+      <span class="transcript-label">Transcript</span>
+      <div class="transcript-actions">
+        <button class="icon-btn" id="copyBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          copy
+        </button>
+        <button class="icon-btn" id="clearBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
+          </svg>
+          clear
+        </button>
+      </div>
+    </div>
+
+    <div class="transcript-box f-tamil" id="transcriptBox">
+      <span class="placeholder" id="placeholder">உங்கள் குரல் இங்கே தோன்றும்…<br>Your speech will appear here…</span>
+    </div>
+    <p class="word-count" id="wordCount">0 words</p>
+  </div>
+
+</div>
+
+<footer>
+  works in chrome · edge · safari<br>
+  no audio is sent to any server · all recognition happens locally in your browser
+</footer>
+
+<script>
+  const micBtn       = document.getElementById('micBtn');
+  const micSection   = document.getElementById('micSection');
+  const statusLabel  = document.getElementById('statusLabel');
+  const liveBar      = document.getElementById('liveBar');
+  const transcriptBox= document.getElementById('transcriptBox');
+  const placeholder  = document.getElementById('placeholder');
+  const wordCount    = document.getElementById('wordCount');
+  const copyBtn      = document.getElementById('copyBtn');
+  const clearBtn     = document.getElementById('clearBtn');
+  const errorBanner  = document.getElementById('errorBanner');
+  const badgeText    = document.getElementById('badgeText');
+
+  let selectedLang  = 'ta-IN';
+  let selectedFont  = 'f-tamil';
+  let selectedLabel = 'Tamil · ta-IN';
+
+  const allChips = document.querySelectorAll('.lang-chip');
+
+  allChips.forEach(chip => {
+    chip.addEventListener('click', () => {
+      allChips.forEach(c => c.classList.remove('selected'));
+      chip.classList.add('selected');
+      selectedLang  = chip.dataset.lang;
+      selectedFont  = chip.dataset.font;
+      selectedLabel = chip.dataset.label;
+      badgeText.textContent = selectedLabel;
+      transcriptBox.className = 'transcript-box ' + selectedFont;
+      if (selectedFont === 'f-urdu') {
+        transcriptBox.style.direction = 'rtl';
+      } else {
+        transcriptBox.style.direction = '';
+      }
+      if (listening) stopListening();
+    });
+  });
+
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+    document.getElementById('app').innerHTML = `<div class="not-supported">
+      <p>Speech Recognition is not supported in this browser.</p>
+      <p style="margin-top:10px">Please use <strong>Chrome</strong>, <strong>Edge</strong>, or <strong>Safari</strong>.</p>
+    </div>`;
+  }
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+  let listening   = false;
+  let finalText   = '';
+  let interimEl   = null;
+
+  function buildRecognition() {
+    if (recognition) { try { recognition.stop(); } catch(_) {} }
+    recognition = new SR();
+    recognition.lang = selectedLang;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onstart = () => {
+      listening = true;
+      micSection.classList.add('listening');
+      statusLabel.textContent = 'listening…';
+      statusLabel.classList.add('active');
+      liveBar.classList.add('visible');
+      errorBanner.classList.remove('show');
+      placeholder.style.display = 'none';
+    };
+
+    recognition.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) {
+          finalText += e.results[i][0].transcript + ' ';
+        } else {
+          interim += e.results[i][0].transcript;
+        }
+      }
+
+      if (interimEl) interimEl.remove();
+      interimEl = null;
+
+      Array.from(transcriptBox.childNodes).forEach(n => {
+        if (n !== placeholder) transcriptBox.removeChild(n);
+      });
+
+      if (finalText) {
+        transcriptBox.appendChild(document.createTextNode(finalText));
+      }
+      if (interim) {
+        interimEl = document.createElement('span');
+        interimEl.className = 'interim';
+        interimEl.textContent = interim;
+        transcriptBox.appendChild(interimEl);
+      }
+
+      transcriptBox.scrollTop = transcriptBox.scrollHeight;
+      updateWordCount();
+    };
+
+    recognition.onerror = (e) => {
+      if (e.error === 'no-speech') return;
+      let msg = 'Error: ' + e.error;
+      if (e.error === 'not-allowed') msg = 'Microphone access denied. Allow it in your browser settings.';
+      if (e.error === 'network')     msg = 'Network error — check your connection.';
+      if (e.error === 'language-not-supported') msg = selectedLabel + ' may not be supported in this browser yet.';
+      showError(msg);
+      stopListening();
+    };
+
+    recognition.onend = () => {
+      if (listening) { try { recognition.start(); } catch(_) {} }
+    };
+  }
+
+  function startListening() {
+    buildRecognition();
+    try { recognition.start(); } catch(e) { showError(e.message); }
+    micBtn.setAttribute('aria-label', 'Stop recording');
+  }
+
+  function stopListening() {
+    listening = false;
+    if (recognition) try { recognition.stop(); } catch(_) {}
+    micSection.classList.remove('listening');
+    statusLabel.textContent = finalText.trim() ? 'done — tap to continue' : 'tap to speak';
+    statusLabel.classList.remove('active');
+    liveBar.classList.remove('visible');
+    micBtn.setAttribute('aria-label', 'Start recording');
+  }
+
+  function showError(msg) {
+    errorBanner.textContent = msg;
+    errorBanner.classList.add('show');
+  }
+
+  function updateWordCount() {
+    const full = finalText + (interimEl ? interimEl.textContent : '');
+    const words = full.trim().split(/\s+/).filter(Boolean).length;
+    wordCount.textContent = words + ' word' + (words !== 1 ? 's' : '');
+  }
+
+  micBtn.addEventListener('click', () => {
+    listening ? stopListening() : startListening();
+  });
+
+  copyBtn.addEventListener('click', () => {
+    const text = finalText.trim();
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      copyBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><polyline points="20 6 9 17 4 12"/></svg> copied`;
+      setTimeout(() => {
+        copyBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> copy`;
+      }, 1500);
+    });
+  });
+
+  clearBtn.addEventListener('click', () => {
+    finalText = '';
+    if (interimEl) { interimEl.remove(); interimEl = null; }
+    Array.from(transcriptBox.childNodes).forEach(n => {
+      if (n !== placeholder) transcriptBox.removeChild(n);
+    });
+    placeholder.style.display = '';
+    wordCount.textContent = '0 words';
+    if (!listening) statusLabel.textContent = 'tap to speak';
+  });
+</script>
+</body>
+</html>

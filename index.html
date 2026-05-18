@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Speech to Text</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil&display=swap" rel="stylesheet"/>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #f5f4f0;
+      font-family: system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+      padding: 36px 32px;
+      width: 100%;
+      max-width: 500px;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #111;
+      margin-bottom: 6px;
+    }
+
+    .sub {
+      font-size: 13px;
+      color: #888;
+      margin-bottom: 28px;
+    }
+
+    /* Language toggle */
+    .lang-toggle {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 28px;
+    }
+
+    .lang-btn {
+      flex: 1;
+      padding: 10px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      background: #fafafa;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      color: #555;
+      transition: all 0.15s;
+      text-align: center;
+    }
+
+    .lang-btn .native { display: block; font-size: 18px; margin-bottom: 2px; }
+    .lang-btn .name   { display: block; font-size: 11px; color: #aaa; }
+
+    .lang-btn.active {
+      border-color: #4f7ef8;
+      background: #eef2ff;
+      color: #2a52cc;
+    }
+
+    .lang-btn.active .name { color: #6b8ef0; }
+
+    .lang-btn:nth-child(1) .native { font-family: 'Noto Sans Tamil', sans-serif; }
+
+    /* Mic button */
+    .mic-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .mic-btn {
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      border: none;
+      background: #4f7ef8;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s, transform 0.15s;
+      box-shadow: 0 4px 14px rgba(79,126,248,0.35);
+    }
+
+    .mic-btn:hover { background: #3a6ae0; transform: scale(1.05); }
+    .mic-btn:active { transform: scale(0.95); }
+    .mic-btn.recording { background: #f04a4a; box-shadow: 0 4px 14px rgba(240,74,74,0.35); }
+    .mic-btn.recording:hover { background: #d93a3a; }
+
+    .mic-btn svg { width: 28px; height: 28px; }
+    .stop-icon { display: none; }
+    .mic-btn.recording .mic-icon { display: none; }
+    .mic-btn.recording .stop-icon { display: block; }
+
+    .status {
+      font-size: 13px;
+      color: #aaa;
+    }
+    .status.on { color: #4f7ef8; font-weight: 600; }
+
+    /* Transcript */
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #bbb;
+      margin-bottom: 8px;
+    }
+
+    #output {
+      width: 100%;
+      min-height: 130px;
+      border: 1.5px solid #e8e8e8;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 15px;
+      line-height: 1.8;
+      color: #222;
+      background: #fafafa;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #output:focus { border-color: #4f7ef8; }
+    #output.tamil { font-family: 'Noto Sans Tamil', sans-serif; font-size: 16px; }
+
+    .interim-text { color: #aaa; font-style: italic; }
+
+    .actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+    }
+
+    .word-count { font-size: 12px; color: #ccc; }
+
+    .clear-btn {
+      background: none;
+      border: 1.5px solid #e8e8e8;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: #aaa;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .clear-btn:hover { border-color: #f04a4a; color: #f04a4a; }
+
+    .error {
+      margin-top: 14px;
+      padding: 10px 14px;
+      background: #fff0f0;
+      border: 1px solid #ffc5c5;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #d44;
+      display: none;
+    }
+    .error.show { display: block; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>Speech to Text</h1>
+  <p class="sub">Speak in English or Tamil — choose your language below.</p>
+
+  <!-- Language selector -->
+  <div class="lang-toggle">
+    <button class="lang-btn" id="btnTamil" onclick="setLang('ta-IN', this)">
+      <span class="native">தமிழ்</span>
+      <span class="name">Tamil</span>
+    </button>
+    <button class="lang-btn active" id="btnEnglish" onclick="setLang('en-IN', this)">
+      <span class="native">EN</span>
+      <span class="name">English</span>
+    </button>
+  </div>
+
+  <!-- Mic -->
+  <div class="mic-wrap">
+    <button class="mic-btn" id="micBtn" onclick="toggleMic()" aria-label="Start recording">
+      <!-- mic -->
+      <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="2" width="6" height="12" rx="3"/>
+        <path d="M5 10a7 7 0 0 0 14 0"/>
+        <line x1="12" y1="19" x2="12" y2="22"/>
+        <line x1="8" y1="22" x2="16" y2="22"/>
+      </svg>
+      <!-- stop -->
+      <svg class="stop-icon" viewBox="0 0 24 24" fill="#fff">
+        <rect x="6" y="6" width="12" height="12" rx="2"/>
+      </svg>
+    </button>
+    <span class="status" id="status">Tap to start</span>
+  </div>
+
+  <!-- Output -->
+  <label>Transcript</label>
+  <div id="output"><span class="interim-text" id="placeholder">Your speech will appear here...</span></div>
+
+  <div class="actions">
+    <span class="word-count" id="wc">0 words</span>
+    <button class="clear-btn" onclick="clearAll()">Clear</button>
+  </div>
+
+  <div class="error" id="errBox"></div>
+</div>
+
+<script>
+  const micBtn     = document.getElementById('micBtn');
+  const statusEl   = document.getElementById('status');
+  const output     = document.getElementById('output');
+  const placeholder= document.getElementById('placeholder');
+  const wcEl       = document.getElementById('wc');
+  const errBox     = document.getElementById('errBox');
+
+  let lang        = 'en-IN';
+  let recognition = null;
+  let listening   = false;
+  let finalText   = '';
+  let interimEl   = null;
+
+  function setLang(code, btn) {
+    lang = code;
+    document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    output.className = (code === 'ta-IN') ? 'tamil' : '';
+    if (listening) stopMic();
+  }
+
+  function toggleMic() {
+    listening ? stopMic() : startMic();
+  }
+
+  function startMic() {
+    if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+      showError('Speech Recognition is not supported. Use Chrome or Edge.');
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SR();
+    recognition.lang = lang;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onstart = () => {
+      listening = true;
+      micBtn.classList.add('recording');
+      statusEl.textContent = 'Listening…';
+      statusEl.classList.add('on');
+      errBox.classList.remove('show');
+      if (placeholder) placeholder.style.display = 'none';
+    };
+
+    recognition.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) {
+          finalText += e.results[i][0].transcript + ' ';
+        } else {
+          interim += e.results[i][0].transcript;
+        }
+      }
+
+      if (interimEl) interimEl.remove();
+      interimEl = null;
+
+      Array.from(output.childNodes).forEach(n => {
+        if (n !== placeholder) output.removeChild(n);
+      });
+
+      if (finalText) output.appendChild(document.createTextNode(finalText));
+
+      if (interim) {
+        interimEl = document.createElement('span');
+        interimEl.className = 'interim-text';
+        interimEl.textContent = interim;
+        output.appendChild(interimEl);
+      }
+
+      output.scrollTop = output.scrollHeight;
+      updateWC();
+    };
+
+    recognition.onerror = (e) => {
+      if (e.error === 'no-speech') return;
+      let m = 'Error: ' + e.error;
+      if (e.error === 'not-allowed') m = 'Microphone access denied. Allow it in browser settings.';
+      if (e.error === 'network')     m = 'Network error. Check your connection.';
+      showError(m);
+      stopMic();
+    };
+
+    recognition.onend = () => {
+      if (listening) { try { recognition.start(); } catch(_) {} }
+    };
+
+    try { recognition.start(); } catch(e) { showError(e.message); }
+  }
+
+  function stopMic() {
+    listening = false;
+    if (recognition) try { recognition.stop(); } catch(_) {}
+    micBtn.classList.remove('recording');
+    statusEl.textContent = finalText.trim() ? 'Done — tap to continue' : 'Tap to start';
+    statusEl.classList.remove('on');
+  }
+
+  function clearAll() {
+    finalText = '';
+    if (interimEl) { interimEl.remove(); interimEl = null; }
+    Array.from(output.childNodes).forEach(n => {
+      if (n !== placeholder) output.removeChild(n);
+    });
+    if (placeholder) placeholder.style.display = '';
+    wcEl.textContent = '0 words';
+    if (!listening) statusEl.textContent = 'Tap to start';
+  }
+
+  function updateWC() {
+    const full = finalText + (interimEl ? interimEl.textContent : '');
+    const n = full.trim().split(/\s+/).filter(Boolean).length;
+    wcEl.textContent = n + ' word' + (n !== 1 ? 's' : '');
+  }
+
+  function showError(msg) {
+    errBox.textContent = msg;
+    errBox.classList.add('show');
+  }
+</script>
+</body>
+</html>
